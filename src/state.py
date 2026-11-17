@@ -1,0 +1,105 @@
+"""Typed helpers for the Streamlit session state contract."""
+
+from typing import Any
+
+import pandas as pd
+import streamlit as st
+
+DEFAULT_SEED = 42
+STATE_DEFAULTS: dict[str, Any] = {
+    "dataset_name": None, "raw_df": None, "working_df": None,
+    "problem_type": None, "target": None, "features": [], "split": None,
+    "results": [], "split_parameters": None,
+}
+
+
+def initialize_state() -> None:
+    """Populate missing shared-state values."""
+    for key, value in STATE_DEFAULTS.items():
+        if key not in st.session_state:
+            st.session_state[key] = value.copy() if isinstance(value, (list, dict)) else value
+
+
+def set_dataset(name: str, frame: pd.DataFrame) -> None:
+    """Store an immutable raw copy and reset all downstream work."""
+    initialize_state()
+    st.session_state.dataset_name = name
+    st.session_state.raw_df = frame.copy(deep=True)
+    st.session_state.working_df = frame.copy(deep=True)
+    reset_downstream()
+
+
+def set_working_df(frame: pd.DataFrame) -> None:
+    """Replace the working copy and clear dependent work."""
+    st.session_state.working_df = frame.copy(deep=True)
+    reset_downstream()
+
+
+def reset_downstream() -> None:
+    """Clear problem setup, split, and model results."""
+    st.session_state.problem_type = None
+    st.session_state.target = None
+    st.session_state.features = []
+    st.session_state.split = None
+    st.session_state.split_parameters = None
+    st.session_state.results = []
+
+
+def get_dataset_name() -> str | None:
+    """Return the active dataset label."""
+    return st.session_state.get("dataset_name")
+
+
+def get_raw_df() -> pd.DataFrame | None:
+    """Return the original uploaded frame."""
+    return st.session_state.get("raw_df")
+
+
+def get_working_df() -> pd.DataFrame | None:
+    """Return the frame used by later steps."""
+    return st.session_state.get("working_df")
+
+
+def get_problem_type() -> str | None:
+    """Return the selected problem type."""
+    return st.session_state.get("problem_type")
+
+
+def set_problem_setup(problem_type: str, target: str | None, features: list[str]) -> None:
+    """Store the current target and feature selection."""
+    st.session_state.problem_type = problem_type
+    st.session_state.target = target
+    st.session_state.features = list(features)
+    st.session_state.split = None
+    st.session_state.split_parameters = None
+
+
+def get_split() -> dict[str, Any] | None:
+    """Return the active split bundle."""
+    return st.session_state.get("split")
+
+
+def set_split(split: dict[str, Any], parameters: dict[str, Any]) -> None:
+    """Save split data and its configuration."""
+    st.session_state.split = split
+    st.session_state.split_parameters = parameters
+
+
+def require_data() -> pd.DataFrame | None:
+    """Stop a page with a friendly message when no data is loaded."""
+    frame = get_working_df()
+    if frame is None:
+        st.info("Upload a dataset in step 1 to continue.")
+        st.stop()
+    return frame
+
+
+def require_split() -> dict[str, Any] | None:
+    """Stop a page when problem setup or a split is missing."""
+    if get_problem_type() == "clustering":
+        return None
+    split = get_split()
+    if split is None:
+        st.info("Complete problem setup and the data split in step 4 to continue.")
+        st.stop()
+    return split
