@@ -1,9 +1,64 @@
 """Reproducible train, validation, and test splitting."""
 
+from dataclasses import dataclass
 from typing import Any
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
+
+
+@dataclass(frozen=True)
+class ProblemValidation:
+    """Validation outcome for selected features and target."""
+    features: list[str]
+    errors: list[str]
+    warnings: list[str]
+
+    @property
+    def is_valid(self) -> bool:
+        """Whether the selected data can be split for the chosen problem."""
+        return not self.errors
+
+
+def validate_problem_data(frame: pd.DataFrame, features: list[str],
+                          target: str | None, problem_type: str) -> ProblemValidation:
+    """Check feature and target requirements without changing the input data."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    selected_features = list(dict.fromkeys(features))
+    if problem_type not in {"regression", "classification", "clustering"}:
+        return ProblemValidation(selected_features, ["Choose regression, classification, or clustering."], warnings)
+
+    if problem_type == "clustering":
+        if target is not None:
+            errors.append("Clustering does not use a target. Clear the target selection in step 4.")
+    elif target is None:
+        errors.append(f"Choose a target column for {problem_type} in step 4.")
+
+    if target is not None and target in selected_features:
+        selected_features.remove(target)
+        warnings.append(f"Target column '{target}' was also selected as a feature and has been excluded automatically.")
+    if not selected_features:
+        errors.append("Choose at least one feature column in step 4.")
+
+    for column in selected_features:
+        if column not in frame.columns:
+            errors.append(f"Feature column '{column}' was not found in the working data. Choose an existing column in step 4.")
+            continue
+        if frame[column].isna().any():
+            errors.append(f"Feature column '{column}' contains missing values. Handle them in step 2 before splitting.")
+        if not pd.api.types.is_numeric_dtype(frame[column]):
+            errors.append(f"Feature column '{column}' is not numeric. Convert it to numeric or encode it in step 2 before splitting.")
+
+    if target is not None:
+        if target not in frame.columns:
+            errors.append(f"Target column '{target}' was not found in the working data. Choose an existing column in step 4.")
+        else:
+            if frame[target].isna().any():
+                errors.append(f"Target column '{target}' contains missing values. Handle them in step 2 before splitting.")
+            if problem_type == "regression" and not pd.api.types.is_numeric_dtype(frame[target]):
+                errors.append(f"Regression target column '{target}' is not numeric. Convert it to numeric in step 2 before splitting.")
+    return ProblemValidation(selected_features, errors, warnings)
 
 
 def split_data(frame: pd.DataFrame, features: list[str], target: str | None,

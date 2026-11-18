@@ -11,6 +11,7 @@ class Module:
     problem_types: tuple[str, ...]
     status: str
     description: str
+    group: str
     owner: str = "TBD"
 
     @property
@@ -18,14 +19,44 @@ class Module:
         return self.page_file.rsplit("/", 1)[-1].removesuffix(".py").replace("_", "-")
 
 
+@dataclass(frozen=True)
+class StepTarget:
+    """A destination in the user-facing workflow navigation."""
+    step: int | None
+    title: str
+    page_file: str
+
+    @property
+    def link_label(self) -> str:
+        """Return the compact label used for a workflow link."""
+        return "Home" if self.step is None else f"Step {self.step}: {self.title}"
+
+
 MODULES = (
-    Module(1, "Data Upload", "app_pages/data_upload.py", ("regression", "classification", "clustering"), "Working", "Load a file or try a sample dataset."),
-    Module(2, "Data Cleaning & Inspection", "app_pages/data_cleaning.py", ("regression", "classification", "clustering"), "Placeholder", "Inspect and prepare the working dataset."),
-    Module(3, "Exploratory Analysis", "app_pages/exploratory_analysis.py", ("regression", "classification", "clustering"), "Placeholder", "Explore patterns and relationships in the data."),
-    Module(4, "Problem Description & Split", "app_pages/problem_split.py", ("regression", "classification", "clustering"), "Working", "Choose the task, target, features, and data split."),
-    Module(5, "Linear Regression", "app_pages/linear_regression.py", ("regression",), "Placeholder", "Model a numeric outcome."),
-    Module(6, "Logistic Regression", "app_pages/logistic_regression.py", ("classification",), "Placeholder", "Model a categorical outcome."),
-    Module(7, "k-Nearest Neighbors", "app_pages/knn.py", ("regression", "classification"), "Placeholder", "Predict from nearby observations."),
-    Module(8, "K-Means Clustering", "app_pages/kmeans.py", ("clustering",), "Placeholder", "Group observations without a target."),
-    Module(9, "Model Comparison & Results", "app_pages/model_comparison.py", ("regression", "classification", "clustering"), "Placeholder", "Compare model performance and interpretations."),
+    Module(1, "Data Upload", "app_pages/data_upload.py", ("regression", "classification", "clustering"), "Working", "Load a file or try a sample dataset.", "Data"),
+    Module(2, "Data Cleaning & Inspection", "app_pages/data_cleaning.py", ("regression", "classification", "clustering"), "ready", "Inspect and prepare the working dataset.", "Data"),
+    Module(3, "Exploratory Analysis", "app_pages/exploratory_analysis.py", ("regression", "classification", "clustering"), "ready", "Explore patterns and relationships in the data.", "Data"),
+    Module(4, "Problem Description & Split", "app_pages/problem_split.py", ("regression", "classification", "clustering"), "Working", "Choose the task, target, features, and data split.", "Data"),
+    Module(5, "Linear Regression", "app_pages/linear_regression.py", ("regression",), "ready", "Model a numeric outcome.", "Methods"),
+    Module(6, "Logistic Regression", "app_pages/logistic_regression.py", ("classification",), "Placeholder", "Model a categorical outcome.", "Methods"),
+    Module(7, "k-Nearest Neighbors", "app_pages/knn.py", ("regression", "classification"), "Placeholder", "Predict from nearby observations.", "Methods"),
+    Module(8, "K-Means Clustering", "app_pages/kmeans.py", ("clustering",), "Placeholder", "Group observations without a target.", "Methods"),
+    Module(9, "Model Comparison & Results", "app_pages/model_comparison.py", ("regression", "classification", "clustering"), "Placeholder", "Compare model performance and interpretations.", "Results"),
 )
+
+
+HOME_TARGET = StepTarget(None, "Home", "app_pages/home.py")
+
+
+def get_step_neighbors(current_step: int | None) -> tuple[StepTarget | None, StepTarget | None]:
+    """Return previous and next workflow destinations; None denotes Home."""
+    ordered = [HOME_TARGET, *(
+        StepTarget(module.step, module.title, module.page_file)
+        for module in sorted(MODULES, key=lambda item: item.step)
+    )]
+    for index, destination in enumerate(ordered):
+        if destination.step == current_step:
+            previous = ordered[index - 1] if index > 0 else None
+            following = ordered[index + 1] if index + 1 < len(ordered) else None
+            return previous, following
+    raise ValueError(f"Unknown workflow step: {current_step}")

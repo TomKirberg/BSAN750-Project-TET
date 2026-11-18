@@ -1,0 +1,45 @@
+"""KU-inspired app colors and lightweight visual styling."""
+
+import streamlit as st
+
+KU_BLUE = "#0051BA"
+DARK_BLUE = "#003171"
+CRIMSON = "#E8000D"
+DARK_CRIMSON = "#B90009"
+WHITE = "#FFFFFF"
+LIGHT_BLUE_GREY = "#F3F6FB"
+DARK_TEXT = "#1B2A41"
+MUTED_TEXT = "#526174"
+GREY = "#667085"
+GREY_BACKGROUND = "#E9EEF5"
+
+
+def apply_theme() -> None:
+    """Apply a small set of layout and component styles."""
+    st.markdown(
+        f"""<style>
+        .block-container {{ max-width: 1200px; padding-top: 1.5rem; }}
+        .ku-header-line {{ height: 3px; background: {CRIMSON}; margin: 0 0 1.15rem; }}
+        .ku-status-bar {{ background: {LIGHT_BLUE_GREY}; border: 1px solid {KU_BLUE};
+            border-radius: .55rem; color: {DARK_TEXT}; padding: .55rem .85rem;
+            margin-bottom: 1.25rem; font-size: .9rem; }}
+        .ku-hero {{ background: {DARK_BLUE}; color: {WHITE}; border-radius: .8rem;
+            padding: 1.5rem 1.7rem; margin: .25rem 0 1rem; border-bottom: 4px solid {CRIMSON}; }}
+        .ku-hero h1 {{ color: {WHITE}; margin: 0 0 .35rem; }}
+        .ku-hero p {{ color: {WHITE}; margin: 0; }}
+        .ku-step-badge {{ display: inline-block; background: {CRIMSON}; color: {WHITE};
+            border-radius: 999px; padding: .16rem .55rem; font-size: .75rem; font-weight: 700; }}
+        .ku-pill {{ display: inline-block; border-radius: 999px; padding: .16rem .55rem;
+            font-size: .72rem; font-weight: 700; }}
+        .ku-pill-ready {{ background: {KU_BLUE}; color: {WHITE}; }}
+        .ku-pill-planned {{ background: {GREY_BACKGROUND}; color: {DARK_TEXT}; }}
+        .ku-card-title {{ color: {DARK_BLUE}; font-weight: 700; font-size: 1.05rem; margin: .4rem 0; }}
+        .ku-card-description {{ color: {DARK_TEXT}; line-height: 1.35rem; min-height: 2.7rem;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
+        .ku-muted {{ color: {MUTED_TEXT}; }}
+        .ku-page-step {{ color: {DARK_CRIMSON}; font-size: .78rem; font-weight: 800;
+            letter-spacing: .04em; text-transform: uppercase; margin-bottom: -.7rem; }}
+        .ku-learn-box {{ color: {DARK_TEXT}; }}
+        </style>""",
+        unsafe_allow_html=True,
+    )

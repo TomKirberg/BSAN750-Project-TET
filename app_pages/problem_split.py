@@ -1,8 +1,9 @@
 """Step 4: describe a task and create reproducible data splits."""
 
 import streamlit as st
+import pandas as pd
 
-from src.splitting import split_data
+from src.splitting import split_data, validate_problem_data
 from src.state import DEFAULT_SEED, get_problem_type, get_working_df, set_problem_setup, set_split
 from src.ui import learn_box, page_header
 
@@ -19,32 +20,44 @@ suggestion = "Clustering has no target."
 if columns:
     candidate = frame[columns[-1]]
     suggestion = ("Suggested: regression for a numeric column with many distinct values." if
-                  pd_numeric(candidate) and candidate.nunique() > 10 else "Suggested: classification for a text column or one with few distinct values.")
+                  pd.api.types.is_numeric_dtype(candidate) and candidate.nunique() > 10 else "Suggested: classification for a text column or one with few distinct values.")
 st.caption(suggestion)
 if problem == "clustering":
     target = None
     features = st.multiselect("Features", columns, default=columns)
     set_problem_setup(problem, target, features)
     if st.button("Save clustering setup"):
-        set_split(None, {"seed": DEFAULT_SEED, "stratified": False})
-        st.success("Clustering setup saved. No train/validation/test split is needed.")
+        validation = validate_problem_data(frame, features, target, problem)
+        for warning in validation.warnings:
+            st.warning(warning)
+        if validation.is_valid:
+            set_problem_setup(problem, target, validation.features)
+            set_split(None, {"seed": DEFAULT_SEED, "stratified": False})
+            st.success("Clustering setup saved. No train/validation/test split is needed.")
+        else:
+            for error in validation.errors:
+                st.error(error)
 else:
     target = st.selectbox("Target", columns)
     features = st.multiselect("Features", [col for col in columns if col != target], default=[col for col in columns if col != target])
+    validation = validate_problem_data(frame, features, target, problem)
+    for warning in validation.warnings:
+        st.warning(warning)
+    if validation.features != features:
+        features = validation.features
     set_problem_setup(problem, target, features)
     val_pct = st.slider("Validation proportion (%)", 0, 40, 20)
     test_pct = st.slider("Test proportion (%)", 10, 40, 20)
     seed = st.number_input("Random seed", min_value=0, value=DEFAULT_SEED, step=1)
     stratified = st.checkbox("Stratify classification split", value=(problem == "classification")) if problem == "classification" else False
     if st.button("Create split"):
-        selected = frame[features + [target]]
-        if selected.isna().any().any():
-            st.error("Selected columns contain missing values. Handle this in step 2 before splitting.")
-        elif not all(pd_numeric(selected[col]) for col in selected.columns):
-            st.error("Selected columns contain non-numeric values. Handle this in step 2 before splitting.")
+        if not validation.is_valid:
+            for error in validation.errors:
+                st.error(error)
         else:
             try:
-                bundle, parameters = split_data(frame, features, target, problem, val_pct / 100, test_pct / 100, int(seed), stratified)
+                bundle, parameters = split_data(frame, validation.features, target, problem, val_pct / 100, test_pct / 100, int(seed), stratified)
+                set_problem_setup(problem, target, validation.features)
                 set_split(bundle, parameters)
                 st.success("Data split created.")
                 st.write({key: len(value) if value is not None else 0 for key, value in bundle.items() if key.startswith("X_")})
@@ -59,9 +72,3 @@ else:
                     st.warning("Stratified splitting was not possible because a class is too small. Try disabling stratification or adjust the split proportions.")
                 else:
                     st.error(str(exc))
-
-
-def pd_numeric(series):
-    """Return whether a pandas series has numeric values."""
-    import pandas as pd
-    return pd.api.types.is_numeric_dtype(series)

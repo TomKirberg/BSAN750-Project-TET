@@ -9,7 +9,7 @@ DEFAULT_SEED = 42
 STATE_DEFAULTS: dict[str, Any] = {
     "dataset_name": None, "raw_df": None, "working_df": None,
     "problem_type": None, "target": None, "features": [], "split": None,
-    "results": [], "split_parameters": None,
+    "results": [], "split_parameters": None, "cleaning_log": [],
 }
 
 
@@ -26,6 +26,7 @@ def set_dataset(name: str, frame: pd.DataFrame) -> None:
     st.session_state.dataset_name = name
     st.session_state.raw_df = frame.copy(deep=True)
     st.session_state.working_df = frame.copy(deep=True)
+    st.session_state.cleaning_log = []
     reset_downstream()
 
 
@@ -63,6 +64,27 @@ def get_working_df() -> pd.DataFrame | None:
 def get_problem_type() -> str | None:
     """Return the selected problem type."""
     return st.session_state.get("problem_type")
+
+
+def get_target() -> str | None:
+    """Return the selected outcome column, if any."""
+    return st.session_state.get("target")
+
+
+def get_features() -> list[str]:
+    """Return the selected feature columns."""
+    return list(st.session_state.get("features", []))
+
+
+def get_cleaning_log() -> list[str]:
+    """Return a copy of the current dataset's cleaning operation log."""
+    return list(st.session_state.get("cleaning_log", []))
+
+
+def add_cleaning_log(entry: str) -> None:
+    """Append a cleaning operation to the current dataset's log."""
+    initialize_state()
+    st.session_state.cleaning_log = [*get_cleaning_log(), entry]
 
 
 def set_problem_setup(problem_type: str, target: str | None, features: list[str]) -> None:

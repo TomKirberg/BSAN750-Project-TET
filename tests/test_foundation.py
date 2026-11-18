@@ -10,8 +10,9 @@ from streamlit.testing.v1 import AppTest
 
 from src.data_loading import DataLoadError, read_dataset, sample_dataset
 from src.results import ModelResult, get_results, register_result
+from src.registry import MODULES
 from src.splitting import split_data
-from src.state import set_dataset
+from src.state import add_cleaning_log, get_cleaning_log, set_dataset
 
 
 def test_csv_semicolon_decimal_comma_and_encoding():
@@ -63,6 +64,7 @@ def test_clustering_has_no_split():
 
 def test_state_dataset_change_resets_downstream():
     set_dataset("first", pd.DataFrame({"x": [1]}))
+    add_cleaning_log("A cleaning action")
     st.session_state.problem_type = "regression"
     st.session_state.target = "x"
     st.session_state.split = {"some": "split"}
@@ -71,6 +73,7 @@ def test_state_dataset_change_resets_downstream():
     assert st.session_state.dataset_name == "second"
     assert st.session_state.problem_type is None and st.session_state.split is None
     assert st.session_state.results == []
+    assert get_cleaning_log() == []
 
 
 def test_result_registration_replacement_and_filtering():
@@ -89,6 +92,40 @@ def test_result_registration_replacement_and_filtering():
                                     "app_pages/linear_regression.py", "app_pages/logistic_regression.py",
                                     "app_pages/knn.py", "app_pages/kmeans.py", "app_pages/model_comparison.py"])
 def test_page_smoke_without_data(page):
-    page_path = Path(__file__).resolve().parents[1] / page
-    app = AppTest.from_file(str(page_path), default_timeout=10).run()
+    project_root = Path(__file__).resolve().parents[1]
+    app = AppTest.from_file(str(project_root / "app.py"), default_timeout=10).run()
+    app.switch_page(page).run()
+    assert not app.exception
+
+
+def test_app_navigation_smoke():
+    project_root = Path(__file__).resolve().parents[1]
+    app = AppTest.from_file(str(project_root / "app.py"), default_timeout=10).run()
+    assert not app.exception
+
+
+def test_registry_modules_have_groups_and_descriptions():
+    assert all(module.group and module.description for module in MODULES)
+
+
+@pytest.mark.parametrize("page", ["app_pages/data_cleaning.py", "app_pages/exploratory_analysis.py",
+                                    "app_pages/linear_regression.py"])
+def test_new_pages_smoke_with_dataset(page):
+    project_root = Path(__file__).resolve().parents[1]
+    app = AppTest.from_file(str(project_root / "app.py"), default_timeout=10)
+    frame = pd.DataFrame({"feature": [1.0, 2.0, 3.0], "target": [2.0, 4.0, 6.0]})
+    app.session_state["dataset_name"] = "Smoke data"
+    app.session_state["raw_df"] = frame.copy()
+    app.session_state["working_df"] = frame.copy()
+    app.session_state["problem_type"] = "regression"
+    app.session_state["target"] = "target"
+    app.session_state["features"] = ["feature"]
+    app.session_state["split"] = {
+        "X_train": frame[["feature"]], "y_train": frame["target"],
+        "X_validation": None, "y_validation": None,
+        "X_test": frame[["feature"]], "y_test": frame["target"],
+    }
+    app.session_state["results"] = []
+    app.run()
+    app.switch_page(page).run()
     assert not app.exception
