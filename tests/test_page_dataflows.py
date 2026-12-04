@@ -37,6 +37,47 @@ def _open_page(app: AppTest, page_path: str) -> AppTest:
     return app.switch_page(page_path).run()
 
 
+def test_navigation_filters_and_updates_after_problem_type_change():
+    frame = pd.DataFrame({"feature": [1.0, 2.0, 3.0, 4.0],
+                          "label": ["a", "a", "b", "b"]})
+    app = _app_with_dataset(frame)
+    assert any("Unlocked after you choose the problem type" in caption.value
+               for caption in app.caption)
+    with pytest.raises(ValueError):
+        app.switch_page("app_pages/logistic_regression.py")
+
+    app = _open_page(app, "app_pages/problem_split.py")
+    app.selectbox[0].select("classification").run()
+    assert not app.exception
+    assert app.session_state["problem_type"] == "classification"
+    app = _open_page(app, "app_pages/home.py")
+    assert any("Workflow for: classification" in caption.value for caption in app.caption)
+    assert any("Available for: Regression" in caption.value for caption in app.caption)
+    with pytest.raises(ValueError):
+        app.switch_page("app_pages/linear_regression.py")
+    app = _open_page(app, "app_pages/logistic_regression.py")
+    assert not app.exception
+
+    app.session_state["split"] = {"old": "split"}
+    app.session_state["results"] = [
+        ModelResult("Logistic Regression", "classification", "label", ["feature"], {}, {})
+    ]
+    app = _open_page(app, "app_pages/problem_split.py")
+    app.selectbox[0].select("regression").run()
+    assert not app.exception
+    assert app.session_state["problem_type"] == "regression"
+    assert app.session_state["split"] is None
+    assert app.session_state["results"] == []
+    assert any("problem type changed" in message.value.lower() for message in app.warning)
+    with pytest.raises(ValueError):
+        app.switch_page("app_pages/logistic_regression.py")
+    app = _open_page(app, "app_pages/home.py")
+    assert any("Available for: Classification" in caption.value for caption in app.caption)
+    assert any("Available for: Clustering" in caption.value for caption in app.caption)
+    app = _open_page(app, "app_pages/linear_regression.py")
+    assert not app.exception
+
+
 @pytest.mark.parametrize("sample_name,problem_type,target,expected_sizes", [
     ("Iris", "classification", "species", (90, 30, 30)),
     ("Diabetes", "regression", "target", (264, 89, 89)),
@@ -140,10 +181,10 @@ def test_linear_regression_fits_and_registers_model_result():
                for result in app.session_state["results"])
 
 
-def test_linear_regression_classification_setup_shows_friendly_message():
+def test_linear_regression_is_not_registered_for_classification():
     frame, _ = sample_dataset("Iris")
-    app = _open_page(_app_with_dataset(frame, "classification", "species"),
-                     "app_pages/linear_regression.py")
+    features = [column for column in frame.select_dtypes(include="number").columns]
+    app = _app_with_dataset(frame, "classification", "species", features)
     assert not app.exception
-    assert any("needs a regression problem" in message.value.lower()
-               for message in app.info)
+    with pytest.raises(ValueError, match="Could not find a navigation page"):
+        app.switch_page("app_pages/linear_regression.py")

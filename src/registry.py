@@ -38,21 +38,38 @@ MODULES = (
     Module(3, "Exploratory Analysis", "app_pages/exploratory_analysis.py", ("regression", "classification", "clustering"), "ready", "Explore patterns and relationships in the data.", "Data"),
     Module(4, "Problem Description & Split", "app_pages/problem_split.py", ("regression", "classification", "clustering"), "Working", "Choose the task, target, features, and data split.", "Data"),
     Module(5, "Linear Regression", "app_pages/linear_regression.py", ("regression",), "ready", "Model a numeric outcome.", "Methods"),
-    Module(6, "Logistic Regression", "app_pages/logistic_regression.py", ("classification",), "Placeholder", "Model a categorical outcome.", "Methods"),
-    Module(7, "k-Nearest Neighbors", "app_pages/knn.py", ("regression", "classification"), "Placeholder", "Predict from nearby observations.", "Methods"),
-    Module(8, "K-Means Clustering", "app_pages/kmeans.py", ("clustering",), "Placeholder", "Group observations without a target.", "Methods"),
-    Module(9, "Model Comparison & Results", "app_pages/model_comparison.py", ("regression", "classification", "clustering"), "Placeholder", "Compare model performance and interpretations.", "Results"),
+    Module(6, "Logistic Regression", "app_pages/logistic_regression.py", ("classification",), "ready", "Model a categorical outcome.", "Methods"),
+    Module(7, "k-Nearest Neighbors", "app_pages/knn.py", ("regression", "classification"), "ready", "Predict from nearby observations.", "Methods"),
+    Module(8, "K-Means Clustering", "app_pages/kmeans.py", ("clustering",), "ready", "Group observations without a target.", "Methods"),
+    Module(9, "Model Comparison & Results", "app_pages/model_comparison.py", ("regression", "classification", "clustering"), "ready", "Compare model performance and interpretations.", "Results"),
 )
 
 
 HOME_TARGET = StepTarget(None, "Home", "app_pages/home.py")
 
 
-def get_step_neighbors(current_step: int | None) -> tuple[StepTarget | None, StepTarget | None]:
-    """Return previous and next workflow destinations; None denotes Home."""
+def visible_modules(problem_type: str | None) -> list[Module]:
+    """Return shared workflow steps and methods available for the selected task."""
+    if problem_type is not None and problem_type not in {
+        "regression", "classification", "clustering",
+    }:
+        raise ValueError(f"Unknown problem type: {problem_type}")
+    return [
+        module for module in sorted(MODULES, key=lambda item: item.step)
+        if module.step <= 4 or (
+            problem_type is not None and problem_type in module.problem_types
+        )
+    ]
+
+
+def get_step_neighbors(
+    current_step: int | None,
+    problem_type: str | None = None,
+) -> tuple[StepTarget | None, StepTarget | None]:
+    """Return adjacent destinations in the workflow visible for this task."""
     ordered = [HOME_TARGET, *(
         StepTarget(module.step, module.title, module.page_file)
-        for module in sorted(MODULES, key=lambda item: item.step)
+        for module in visible_modules(problem_type)
     )]
     for index, destination in enumerate(ordered):
         if destination.step == current_step:

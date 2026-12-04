@@ -93,7 +93,16 @@ def test_result_registration_replacement_and_filtering():
                                     "app_pages/knn.py", "app_pages/kmeans.py", "app_pages/model_comparison.py"])
 def test_page_smoke_without_data(page):
     project_root = Path(__file__).resolve().parents[1]
-    app = AppTest.from_file(str(project_root / "app.py"), default_timeout=10).run()
+    problem_types = {
+        "app_pages/linear_regression.py": "regression",
+        "app_pages/logistic_regression.py": "classification",
+        "app_pages/knn.py": "regression",
+        "app_pages/kmeans.py": "clustering",
+        "app_pages/model_comparison.py": "regression",
+    }
+    app = AppTest.from_file(str(project_root / "app.py"), default_timeout=10)
+    app.session_state["problem_type"] = problem_types.get(page)
+    app.run()
     app.switch_page(page).run()
     assert not app.exception
 

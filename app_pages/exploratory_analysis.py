@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 from matplotlib.colors import LinearSegmentedColormap
 
+from src.formatting import format_dataframe
 from src.eda import correlation_matrix, outlier_summary, strong_correlation_pairs, target_correlations
 from src.state import get_features, get_problem_type, get_target, require_data
 from src.theme import CRIMSON, KU_BLUE, WHITE
@@ -128,7 +129,7 @@ else:
     if pairs.empty:
         st.caption("No feature pairs meet this threshold.")
     else:
-        st.dataframe(pairs, hide_index=True, use_container_width=True)
+        st.dataframe(format_dataframe(pairs, {"Correlation": 3}), hide_index=True, use_container_width=True)
         st.info("Strong feature correlations can make it difficult to separate each predictor's contribution (multicollinearity).")
 
 st.subheader("Outlier overview")
@@ -136,7 +137,7 @@ outliers = _cached_outliers(frame)
 if outliers.empty:
     st.info("No numeric columns are available for the 1.5 × IQR outlier overview.")
 else:
-    st.dataframe(outliers, hide_index=True, use_container_width=True)
+    st.dataframe(format_dataframe(outliers, {"Outlier %": 1}), hide_index=True, use_container_width=True)
 
 if target and target in frame.columns:
     st.subheader("Target-aware views")
@@ -152,7 +153,7 @@ if target and target in frame.columns:
         if feature_corr.empty:
             st.caption("No numeric features are available for target correlations.")
         else:
-            st.dataframe(feature_corr.rename_axis("Feature").reset_index(), hide_index=True)
+            st.dataframe(format_dataframe(feature_corr.rename_axis("Feature").reset_index(), {"Correlation": 3}), hide_index=True)
 
 with st.expander("What to look for"):
     st.write("Look for skewed distributions, isolated outliers, class imbalance, and relationships that curve or change spread. Strong correlations between predictors can make coefficient-based explanations less stable. These patterns are clues to investigate, not proof of cause and effect.")

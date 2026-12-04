@@ -3,8 +3,12 @@
 import streamlit as st
 import pandas as pd
 
+from src.formatting import format_dataframe
 from src.splitting import split_data, validate_problem_data
-from src.state import DEFAULT_SEED, get_problem_type, get_working_df, set_problem_setup, set_split
+from src.state import (
+    DEFAULT_SEED, consume_problem_type_change_notice, get_features,
+    get_problem_type, get_target, get_working_df, set_problem_setup, set_split,
+)
 from src.ui import learn_box, page_header
 
 page_header("Problem Description & Split", 4)
@@ -13,9 +17,17 @@ frame = get_working_df()
 if frame is None:
     st.info("Upload a dataset in step 1 to continue.")
     st.stop()
+if consume_problem_type_change_notice():
+    st.warning("The problem type changed, so the split and saved model results were cleared.")
 columns = list(frame.columns)
-problem = st.selectbox("Problem type", ["regression", "classification", "clustering"],
-                       index=["regression", "classification", "clustering"].index(get_problem_type() or "regression"))
+problem_options = ["Choose a problem type...", "regression", "classification", "clustering"]
+stored_problem = get_problem_type()
+problem_index = problem_options.index(stored_problem) if stored_problem else 0
+problem_choice = st.selectbox("Problem type", problem_options, index=problem_index)
+if problem_choice == "Choose a problem type...":
+    st.info("Choose a problem type to unlock its methods and create a split.")
+    st.stop()
+problem = problem_choice
 suggestion = "Clustering has no target."
 if columns:
     candidate = frame[columns[-1]]
@@ -25,9 +37,14 @@ st.caption(suggestion)
 if problem == "clustering":
     target = None
     features = st.multiselect("Features", columns, default=columns)
-    set_problem_setup(problem, target, features)
+    validation = validate_problem_data(frame, features, target, problem)
+    old_problem = get_problem_type()
+    if (old_problem != problem or get_target() != target
+            or get_features() != validation.features):
+        set_problem_setup(problem, target, validation.features)
+        if old_problem != problem:
+            st.rerun()
     if st.button("Save clustering setup"):
-        validation = validate_problem_data(frame, features, target, problem)
         for warning in validation.warnings:
             st.warning(warning)
         if validation.is_valid:
@@ -43,9 +60,12 @@ else:
     validation = validate_problem_data(frame, features, target, problem)
     for warning in validation.warnings:
         st.warning(warning)
-    if validation.features != features:
-        features = validation.features
-    set_problem_setup(problem, target, features)
+    old_problem = get_problem_type()
+    if (old_problem != problem or get_target() != target
+            or get_features() != validation.features):
+        set_problem_setup(problem, target, validation.features)
+        if old_problem != problem:
+            st.rerun()
     val_pct = st.slider("Validation proportion (%)", 0, 40, 20)
     test_pct = st.slider("Test proportion (%)", 10, 40, 20)
     seed = st.number_input("Random seed", min_value=0, value=DEFAULT_SEED, step=1)
@@ -57,7 +77,6 @@ else:
         else:
             try:
                 bundle, parameters = split_data(frame, validation.features, target, problem, val_pct / 100, test_pct / 100, int(seed), stratified)
-                set_problem_setup(problem, target, validation.features)
                 set_split(bundle, parameters)
                 st.success("Data split created.")
                 st.write({key: len(value) if value is not None else 0 for key, value in bundle.items() if key.startswith("X_")})
@@ -66,7 +85,7 @@ else:
                     st.dataframe(bundle["y_train"].value_counts().rename("count"))
                 else:
                     st.write("Training target summary")
-                    st.dataframe(bundle["y_train"].describe())
+                    st.dataframe(format_dataframe(bundle["y_train"].describe().to_frame("Value")))
             except ValueError as exc:
                 if stratified:
                     st.warning("Stratified splitting was not possible because a class is too small. Try disabling stratification or adjust the split proportions.")

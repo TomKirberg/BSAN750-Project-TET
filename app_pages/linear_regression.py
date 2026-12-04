@@ -1,10 +1,12 @@
 """Step 5: fit and interpret an ordinary least-squares regression model."""
 
 import matplotlib.pyplot as plt
+import pandas as pd
 import numpy as np
 import statsmodels.api as sm
 import streamlit as st
 
+from src.formatting import display_metric_name, format_dataframe
 from src.linear_regression import fit_ols
 from src.results import ModelResult, get_results, register_result
 from src.state import get_features, get_problem_type, get_target, require_data, require_split
@@ -59,15 +61,16 @@ if matching_results:
     result = matching_results[-1]
     st.subheader("Results")
     st.markdown("**Model summary**")
-    st.dataframe([result.tables["summary"]], hide_index=True, use_container_width=True)
+    st.dataframe(format_dataframe(pd.DataFrame([result.tables["summary"]]),
+                                  {"aic": 2, "bic": 2}), hide_index=True, use_container_width=True)
     st.markdown("**Performance by sample**")
-    metric_rows = [{"Sample": sample.title(), **metrics}
+    metric_rows = [{"Sample": sample.title(), **{display_metric_name(key): value for key, value in metrics.items()}}
                    for sample, metrics in result.metrics.items() if metrics]
-    st.dataframe(metric_rows, hide_index=True, use_container_width=True)
+    st.dataframe(format_dataframe(pd.DataFrame(metric_rows)), hide_index=True, use_container_width=True)
     st.markdown("**Coefficients and confidence intervals**")
-    st.dataframe(result.tables["coefficients"], use_container_width=True)
+    st.dataframe(format_dataframe(result.tables["coefficients"], p_value_columns=("p-value",)), use_container_width=True)
     st.markdown("**Variance inflation factors (VIF)**")
-    st.dataframe(result.tables["vif"], hide_index=True, use_container_width=True)
+    st.dataframe(format_dataframe(result.tables["vif"]), hide_index=True, use_container_width=True)
     predictions = result.tables["predictions"]
     test_predictions = predictions.get("test")
     if test_predictions is not None and not test_predictions.empty:

@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from src.formatting import format_dataframe
 from src.cleaning import (
     convert_column, drop_columns, drop_duplicate_rows, handle_missing,
     inspect_frame, one_hot_encode,
@@ -22,10 +23,10 @@ st.subheader("Inspection")
 st.write(f"Shape: {report['shape'][0]} rows × {report['shape'][1]} columns")
 st.write(f"Duplicate rows: {report['duplicate_rows']}")
 st.write(f"Constant columns: {', '.join(report['constant_columns']) if report['constant_columns'] else 'None found'}")
-st.dataframe(report["columns"], hide_index=True, use_container_width=True)
+st.dataframe(format_dataframe(report["columns"]), hide_index=True, use_container_width=True)
 if not report["numeric_summary"].empty:
     st.markdown("**Numeric summary**")
-    st.dataframe(report["numeric_summary"], use_container_width=True)
+    st.dataframe(format_dataframe(report["numeric_summary"]), use_container_width=True)
 if report["categorical_summary"]:
     st.markdown("**Categorical top values**")
     for column, values in report["categorical_summary"].items():

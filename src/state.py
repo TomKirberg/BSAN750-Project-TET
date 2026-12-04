@@ -10,6 +10,7 @@ STATE_DEFAULTS: dict[str, Any] = {
     "dataset_name": None, "raw_df": None, "working_df": None,
     "problem_type": None, "target": None, "features": [], "split": None,
     "results": [], "split_parameters": None, "cleaning_log": [],
+    "problem_type_change_notice": False,
 }
 
 
@@ -44,6 +45,7 @@ def reset_downstream() -> None:
     st.session_state.split = None
     st.session_state.split_parameters = None
     st.session_state.results = []
+    st.session_state.problem_type_change_notice = False
 
 
 def get_dataset_name() -> str | None:
@@ -88,17 +90,36 @@ def add_cleaning_log(entry: str) -> None:
 
 
 def set_problem_setup(problem_type: str, target: str | None, features: list[str]) -> None:
-    """Store the current target and feature selection."""
+    """Store the task setup and reset dependent state when it changes."""
+    previous_problem_type = st.session_state.get("problem_type")
+    problem_type_changed = previous_problem_type != problem_type
     st.session_state.problem_type = problem_type
     st.session_state.target = target
     st.session_state.features = list(features)
     st.session_state.split = None
     st.session_state.split_parameters = None
+    if problem_type_changed:
+        st.session_state.results = []
+        st.session_state.problem_type_change_notice = previous_problem_type is not None
+
+
+def consume_problem_type_change_notice() -> bool:
+    """Return and clear the one-time notice for a changed problem type."""
+    initialize_state()
+    notice = bool(st.session_state.problem_type_change_notice)
+    st.session_state.problem_type_change_notice = False
+    return notice
 
 
 def get_split() -> dict[str, Any] | None:
     """Return the active split bundle."""
     return st.session_state.get("split")
+
+
+def get_split_parameters() -> dict[str, Any] | None:
+    """Return the parameters used to create the active split."""
+    parameters = st.session_state.get("split_parameters")
+    return dict(parameters) if parameters is not None else None
 
 
 def set_split(split: dict[str, Any], parameters: dict[str, Any]) -> None:

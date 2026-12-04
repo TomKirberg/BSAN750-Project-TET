@@ -1,15 +1,63 @@
-"""Step 8 placeholder; based on Lab 2.
+"""Step 8: cluster observations with K-Means."""
 
-Finished layout: 1) Explanation, 2) Settings, 3) Train, 4) Results,
-5) Interpretation and warnings. Report inertia and silhouette where defined.
-"""
-
+import pandas as pd
 import streamlit as st
-from src.state import require_data, get_problem_type
+
+from src.formatting import format_dataframe
+from src.kmeans import fit_kmeans
+from src.results import ModelResult, get_results, register_result
+from src.state import get_features, get_problem_type, require_data
 from src.ui import learn_box, page_header
 
 page_header("K-Means Clustering", 8)
-learn_box("How does K-Means work?", "K-Means assigns observations to nearby cluster centers and updates those centers iteratively.")
-require_data()
-if get_problem_type() not in (None, "clustering"): st.info("K-Means supports clustering. Choose clustering in step 4.")
-else: st.info("This module is not implemented yet. Owner: TBD. Based on Lab 2.")
+learn_box("How does K-Means work?", "K-Means assigns each observation to a nearby centroid and updates centroids iteratively. Standardization is useful when features use different units; because clustering has no held-out split, scaling is fitted on the full working data.")
+frame = require_data()
+if get_problem_type() != "clustering":
+    st.info("K-Means supports clustering. Choose clustering in step 4.")
+    st.stop()
+if frame is None:
+    st.stop()
+features = st.multiselect("Features", list(frame.columns), default=get_features())
+st.subheader("Settings")
+left, middle, right = st.columns(3)
+k = left.number_input("Number of clusters (k)", min_value=1, max_value=max(1, len(frame) - 1), value=min(3, max(1, len(frame) - 1)))
+standardize = middle.checkbox("Standardize features", value=True)
+seed = right.number_input("Random seed", min_value=0, value=42, step=1)
+n_init = st.number_input("n_init (initializations)", min_value=1, value=10, step=1)
+references = [None, *[column for column in frame.columns if column not in features]]
+reference = st.selectbox("Optional reference label", references, format_func=lambda value: "None" if value is None else str(value))
+settings = {"k": int(k), "standardize": standardize, "seed": int(seed), "n_init": int(n_init), "features": features, "reference": reference}
+previous = next((item for item in get_results("clustering") if item.method_name == "K-Means"), None)
+if st.button("Fit clusters", type="primary"):
+    try:
+        outcome = fit_kmeans(frame, features, int(k), standardize, int(seed), int(n_init), reference)
+        register_result(ModelResult("K-Means Clustering", "clustering", None, features, settings,
+                                    outcome.metrics, tables=outcome.tables, figures=outcome.plots,
+                                    notes=outcome.notes))
+        st.success("K-Means fitted to the working data.")
+        previous = get_results("clustering")[-1]
+    except (ValueError, TypeError) as exc:
+        st.error(f"Clustering could not be fitted: {exc}")
+if previous is None:
+    st.info("Choose features and settings, then select Fit clusters.")
+    st.stop()
+st.subheader("Results")
+st.dataframe(format_dataframe(pd.DataFrame([{"Inertia": previous.metrics["train"]["inertia"],
+                                  "Silhouette": previous.metrics["train"]["silhouette"]}]),
+                              {"Inertia": 2}), hide_index=True, use_container_width=True)
+for key, title in (("sizes", "Cluster sizes"), ("centers", "Cluster centers in original units"), ("means", "Feature means by cluster")):
+    st.markdown(f"**{title}**")
+    st.dataframe(format_dataframe(previous.tables[key], {"inertia": 2}), use_container_width=True)
+selection = previous.tables["selection"].set_index("k")
+st.markdown("**Elbow plot: inertia by k**")
+st.line_chart(selection["inertia"])
+st.markdown("**Silhouette score by k**")
+st.line_chart(selection["silhouette"])
+st.caption(previous.figures["scatter_caption"])
+st.scatter_chart(previous.figures["scatter"].head(5000), x="Component 1", y="Component 2", color="Cluster")
+if "reference" in previous.tables:
+    st.markdown("**Clusters versus reference labels**")
+    st.dataframe(format_dataframe(previous.tables["reference"]), use_container_width=True)
+st.subheader("Interpretation and warnings")
+for note in previous.notes:
+    st.warning(note) if note.startswith("Warning:") else st.write(note)

@@ -4,10 +4,9 @@ from html import escape
 
 import streamlit as st
 
-from src.registry import MODULES
+from src.registry import visible_modules
 from src.state import get_dataset_name, get_problem_type, get_working_df, initialize_state
 from src.theme import apply_theme
-from src.ui import render_step_nav
 
 st.set_page_config(page_title="ML Learning App", layout="wide")
 apply_theme()
@@ -15,13 +14,11 @@ initialize_state()
 
 home_page = st.Page("app_pages/home.py", title="Home", default=True, url_path="home")
 pages_by_group: dict[str, list[st.Page]] = {"": [home_page]}
-for module in MODULES:
+for module in visible_modules(get_problem_type()):
     pages_by_group.setdefault(module.group, []).append(
         st.Page(module.page_file, title=module.title, url_path=module.slug)
     )
 navigation = st.navigation(pages_by_group, position="top")
-current_step = next((module.step for module in MODULES
-                     if module.title == navigation.title), None)
 
 st.markdown('<div class="ku-header-line"></div>', unsafe_allow_html=True)
 status_slot = st.empty()
@@ -50,5 +47,4 @@ def render_dataset_status() -> None:
 try:
     navigation.run()
 finally:
-    render_step_nav(current_step)
     render_dataset_status()

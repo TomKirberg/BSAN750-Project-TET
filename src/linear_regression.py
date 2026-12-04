@@ -6,8 +6,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from statsmodels.stats.outliers_influence import variance_inflation_factor
+
+from src.formatting import format_number, format_percentage
+from src.metrics import regression_metrics
 
 
 @dataclass
@@ -63,11 +65,7 @@ def fit_ols(split: dict[str, Any], problem_type: str, target: str,
         y_part = _as_series(y_values, target).astype(float)
         design_part = sm.add_constant(x_part, has_constant="add") if include_intercept else x_part
         predicted = model.predict(design_part.astype(float))
-        metrics[sample] = {
-            "rmse": float(np.sqrt(mean_squared_error(y_part, predicted))),
-            "mae": float(mean_absolute_error(y_part, predicted)),
-            "r2": float(r2_score(y_part, predicted)),
-        }
+        metrics[sample] = regression_metrics(y_part, predicted)
         predictions[sample] = pd.DataFrame({
             "actual": y_part.to_numpy(), "predicted": np.asarray(predicted),
             "fitted": np.asarray(predicted),
@@ -124,7 +122,7 @@ def interpretation_notes(coefficients: pd.DataFrame,
     significant = [name for name, row in coefficients.iterrows()
                    if name != "Intercept" and row["p-value"] < alpha]
     if significant:
-        notes.append(f"At the {100 * (1 - alpha):.0f}% confidence level, statistically significant predictors are: {', '.join(significant)}.")
+        notes.append(f"At the {format_percentage(1 - alpha, 0)} confidence level, statistically significant predictors are: {', '.join(significant)}.")
     else:
         notes.append("No predictors are statistically significant at the selected confidence level.")
     for feature in features:
@@ -133,7 +131,7 @@ def interpretation_notes(coefficients: pd.DataFrame,
         estimate = coefficients.loc[feature, "Estimate"]
         notes.append(
             f"A one-unit increase in {feature} is associated with an estimated "
-            f"{estimate:.4g}-unit change in {target}, holding the other features constant."
+            f"{format_number(estimate)}-unit change in {target}, holding the other features constant."
         )
     train_r2 = metrics.get("train", {}).get("r2")
     test_r2 = metrics.get("test", {}).get("r2")

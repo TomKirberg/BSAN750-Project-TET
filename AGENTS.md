@@ -10,3 +10,7 @@
 - Source interface colors only from `src/theme.py` and `.streamlit/config.toml`; do not hard-code colors in pages.
 - Do not use KU logos, marks, or mascot images.
 - Before every commit, run `.venv\Scripts\python -m pyflakes app.py app_pages src tests` and `.venv\Scripts\python -m pytest`.
+- The visible workflow depends on the selected problem type; add modules through `src/registry.py` with supported problem types.
+- Fixed previous/next side navigation is provided by `src/ui.py` and styled in `src/theme.py`.
+- Home keeps methods for other problem types visible as muted, non-clickable tiles; model logic belongs in Streamlit-free helpers under `src/`.
+- Every method must use `classification_metrics` or `regression_metrics` from `src/metrics.py` for train, validation, and test so new methods remain comparable.
