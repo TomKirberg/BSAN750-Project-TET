@@ -12,7 +12,7 @@ from src.plots import confusion_table, render_confusion_matrix
 from src.results import ModelResult, get_results, register_result
 from src.state import get_features, get_problem_type, get_target, require_data, require_split
 from src.theme import DARK_BLUE, KU_BLUE
-from src.ui import learn_box, page_header
+from src.ui import learn_box, page_header, render_model_notes
 
 page_header("Logistic Regression", 6)
 learn_box("How does logistic regression work?", "It estimates class probabilities from feature values. For binary outcomes, odds ratios describe the change in odds for a one-unit feature increase, holding other features constant. Multiclass models use standardized features, with scaling fitted on training data only.")
@@ -96,5 +96,4 @@ if prediction is not None and "positive_probability" in prediction:
         plt.close(figure)
         st.caption(f"Test average precision: {format_number(average_precision_score(actual, plotted['positive_probability']), 3)}")
 st.subheader("Interpretation and warnings")
-for note in previous.notes:
-    st.warning(note) if note.startswith("Warning:") else st.write(note)
+render_model_notes(previous.notes)

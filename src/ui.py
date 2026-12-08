@@ -44,3 +44,17 @@ def learn_box(title: str, text: str) -> None:
     """Render a short expandable learning note."""
     with st.expander(f"Learn: {title}", icon=":material/lightbulb:"):
         st.markdown(f'<div class="ku-learn-box">{text}</div>', unsafe_allow_html=True)
+
+
+def render_model_notes(notes: list[object] | None) -> None:
+    """Render concise model notes while excluding API/debug documentation."""
+    if isinstance(notes, str):
+        notes = [notes]
+    debug_markers = ("DeltaGenerator", "LockedCursor", "root_container:",
+                     "altair_chart method", "area_chart method")
+    for note in notes or []:
+        if not isinstance(note, str) or len(note) > 800:
+            continue
+        if any(marker in note for marker in debug_markers):
+            continue
+        st.warning(note) if note.startswith("Warning:") else st.write(note)

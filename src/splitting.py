@@ -70,18 +70,18 @@ def validate_problem_data(frame: pd.DataFrame, features: list[str],
             errors.append(f"Feature column '{column}' was not found in the working data. Choose an existing column in step 4.")
             continue
         if frame[column].isna().any():
-            errors.append(f"Feature column '{column}' contains missing values. Handle them in step 2 before splitting.")
+            errors.append(f"Feature column '{column}' contains missing values. Handle them in step 3 before splitting.")
         if not pd.api.types.is_numeric_dtype(frame[column]):
-            errors.append(f"Feature column '{column}' is not numeric. Convert it to numeric or encode it in step 2 before splitting.")
+            errors.append(f"Feature column '{column}' is not numeric. Convert it to numeric or encode it in step 3 before splitting.")
 
     if target is not None:
         if target not in frame.columns:
             errors.append(f"Target column '{target}' was not found in the working data. Choose an existing column in step 4.")
         else:
             if frame[target].isna().any():
-                errors.append(f"Target column '{target}' contains missing values. Handle them in step 2 before splitting.")
+                errors.append(f"Target column '{target}' contains missing values. Handle them in step 3 before splitting.")
             if problem_type == "regression" and not pd.api.types.is_numeric_dtype(frame[target]):
-                errors.append(f"Regression target column '{target}' is not numeric. Convert it to numeric in step 2 before splitting.")
+                errors.append(f"Regression target column '{target}' is not numeric. Convert it to numeric in step 3 before splitting.")
     return ProblemValidation(selected_features, errors, warnings)
 
 

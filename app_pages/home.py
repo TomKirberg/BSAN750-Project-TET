@@ -46,7 +46,6 @@ for group in group_order:
                     st.markdown(f'<div class="ku-card-title" style="color:{text_color}">{module.title}</div>', unsafe_allow_html=True)
                     st.markdown(f'<div class="ku-card-description" style="color:{text_color}">{module.description}</div>', unsafe_allow_html=True)
                     st.markdown(f'<span class="ku-pill {status_class}">{status_label}</span>', unsafe_allow_html=True)
-                    st.caption(f"Owner: {module.owner}")
                     supported = ", ".join(item.title() for item in module.problem_types)
                     st.caption(f"Supports: {supported}")
                     if locked and problem_type is None:

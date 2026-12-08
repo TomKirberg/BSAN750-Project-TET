@@ -4,7 +4,11 @@ from src.registry import get_step_neighbors, visible_modules
 
 
 def test_visible_modules_without_a_problem_type_are_shared_steps_only():
-    assert [module.step for module in visible_modules(None)] == [1, 2, 3, 4]
+    modules = visible_modules(None)
+    assert [module.step for module in modules] == [1, 2, 3, 4]
+    assert [module.title for module in modules[1:3]] == [
+        "Exploratory Analysis", "Data Cleaning & Inspection"
+    ]
 
 
 def test_visible_modules_are_filtered_by_problem_type():
@@ -20,6 +24,12 @@ def test_home_and_first_step_navigation_without_a_problem_type():
     previous, following = get_step_neighbors(1, None)
     assert previous is not None and previous.title == "Home"
     assert following is not None and following.step == 2
+    previous, following = get_step_neighbors(2, None)
+    assert previous is not None and previous.title == "Data Upload"
+    assert following is not None and following.title == "Data Cleaning & Inspection"
+    previous, following = get_step_neighbors(3, None)
+    assert previous is not None and previous.title == "Exploratory Analysis"
+    assert following is not None and following.title == "Problem Description & Split"
     previous, following = get_step_neighbors(4, None)
     assert previous is not None and previous.step == 3
     assert following is None

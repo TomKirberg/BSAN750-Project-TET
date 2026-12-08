@@ -1,4 +1,4 @@
-"""Step 2: inspect and clean the working dataset without changing raw data."""
+"""Step 3: inspect and clean the working dataset without changing raw data."""
 
 import streamlit as st
 
@@ -13,7 +13,7 @@ from src.state import (
 )
 from src.ui import learn_box, page_header
 
-page_header("Data Cleaning & Inspection", 2)
+page_header("Data Cleaning & Inspection", 3)
 learn_box(
     "Why inspect data, and why not scale it here?",
     "Inspection helps catch missing values, duplicates, and mismatched column types before modeling. We do not scale or standardize in this step because fitting a scaler using the full dataset would leak information from the test data. Methods that need scaling (such as k-NN, K-Means, and Ridge/LASSO) should fit it on training data only, then apply it to validation and test data.",

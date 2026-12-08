@@ -9,7 +9,7 @@ from src.plots import confusion_table, render_confusion_matrix
 from src.results import ModelResult, get_results, register_result
 from src.state import get_features, get_problem_type, get_target, require_data, require_split
 from src.theme import KU_BLUE
-from src.ui import learn_box, page_header
+from src.ui import learn_box, page_header, render_model_notes
 
 page_header("k-Nearest Neighbors", 7)
 learn_box("How does k-NN work?", "k-NN predicts from nearby training observations. Scaling prevents large-unit features from dominating distance. Small k can overfit noise; large k can underfit local patterns.")
@@ -93,5 +93,4 @@ for sample, predictions in previous.tables.get("predictions", {}).items():
                                     f"{sample.title()} confusion matrix",
                                     list(pd.unique(split["y_train"])))
 st.subheader("Interpretation and warnings")
-for note in previous.notes:
-    st.warning(note) if note.startswith("Warning:") else st.write(note)
+render_model_notes(previous.notes)

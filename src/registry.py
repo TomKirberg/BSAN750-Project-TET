@@ -34,8 +34,8 @@ class StepTarget:
 
 MODULES = (
     Module(1, "Data Upload", "app_pages/data_upload.py", ("regression", "classification", "clustering"), "Working", "Load a file or try a sample dataset.", "Data"),
-    Module(2, "Data Cleaning & Inspection", "app_pages/data_cleaning.py", ("regression", "classification", "clustering"), "ready", "Inspect and prepare the working dataset.", "Data"),
-    Module(3, "Exploratory Analysis", "app_pages/exploratory_analysis.py", ("regression", "classification", "clustering"), "ready", "Explore patterns and relationships in the data.", "Data"),
+    Module(2, "Exploratory Analysis", "app_pages/exploratory_analysis.py", ("regression", "classification", "clustering"), "ready", "Explore patterns and relationships in the data.", "Data"),
+    Module(3, "Data Cleaning & Inspection", "app_pages/data_cleaning.py", ("regression", "classification", "clustering"), "ready", "Inspect and prepare the working dataset.", "Data"),
     Module(4, "Problem Description & Split", "app_pages/problem_split.py", ("regression", "classification", "clustering"), "Working", "Choose the task, target, features, and data split.", "Data"),
     Module(5, "Linear Regression", "app_pages/linear_regression.py", ("regression",), "ready", "Model a numeric outcome.", "Methods"),
     Module(6, "Logistic Regression", "app_pages/logistic_regression.py", ("classification",), "ready", "Model a categorical outcome.", "Methods"),

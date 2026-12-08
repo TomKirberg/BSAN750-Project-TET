@@ -1,4 +1,4 @@
-"""Step 3: explore distributions, relationships, and possible outliers."""
+"""Step 2: explore distributions, relationships, and possible outliers."""
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -7,10 +7,11 @@ import streamlit as st
 from matplotlib.colors import LinearSegmentedColormap
 
 from src.formatting import format_dataframe
-from src.eda import correlation_matrix, outlier_summary, strong_correlation_pairs, target_correlations
+from src.eda import (correlation_matrix, filter_correlation_matrix, outlier_summary,
+                     strong_correlation_pairs, target_correlations)
 from src.splitting import encode_categorical_features
 from src.state import get_features, get_problem_type, get_target, require_data
-from src.theme import CRIMSON, KU_BLUE, WHITE
+from src.theme import CRIMSON, LIGHT_BLUE_GREY, KU_BLUE, WHITE
 from src.ui import learn_box, page_header
 
 
@@ -29,7 +30,7 @@ def _cached_outliers(frame: pd.DataFrame) -> pd.DataFrame:
     return outlier_summary(frame)
 
 
-page_header("Exploratory Analysis", 3)
+page_header("Exploratory Analysis", 2)
 learn_box(
     "What is exploratory analysis?",
     "Exploratory analysis uses summaries and plots to understand distributions, relationships, and unusual observations before choosing a model. It is read-only: your working dataset is not changed.",
@@ -108,15 +109,18 @@ if numeric_columns and categorical_columns:
 
 st.subheader("Correlation")
 method = st.selectbox("Correlation method", ["pearson", "spearman"])
-threshold = st.slider("Strong-correlation threshold (absolute r)", 0.1, 1.0, 0.8, 0.05)
+threshold = st.slider("Strong-correlation threshold (absolute r)", 0.1, 1.0, 0.1, 0.05)
 correlations = _cached_correlations(frame, method)
 if correlations.empty:
     st.info("At least one numeric column is needed for a correlation heatmap.")
 else:
     if len(correlations.columns) > 40:
         st.caption("The heatmap shows the first 40 numeric columns. Strong pairs use all numeric columns.")
-    heatmap = correlations.iloc[:40, :40]
-    color_map = LinearSegmentedColormap.from_list("ku_correlation", [KU_BLUE, WHITE, CRIMSON])
+    heatmap = filter_correlation_matrix(correlations.iloc[:40, :40], threshold)
+    st.caption("Cells with an absolute correlation below the threshold are muted; their correlation values are unchanged.")
+    color_map = LinearSegmentedColormap.from_list(
+        "ku_correlation", [KU_BLUE, WHITE, CRIMSON]
+    ).with_extremes(bad=LIGHT_BLUE_GREY)
     figure, axis = plt.subplots(figsize=(max(6, len(heatmap.columns) * 0.35), max(4, len(heatmap) * 0.3)))
     image = axis.imshow(heatmap, vmin=-1, vmax=1, cmap=color_map, aspect="auto")
     axis.set_xticks(range(len(heatmap.columns)), labels=heatmap.columns, rotation=90)
@@ -127,6 +131,7 @@ else:
     plt.close(figure)
     pair_frame = frame.drop(columns=[target]) if target and target in frame.columns else frame
     pairs = _cached_pairs(pair_frame, threshold, method)
+    st.caption(f"Threshold: |r| ≥ {threshold:.2f}. {len(pairs)} feature pair(s) meet this cutoff.")
     if pairs.empty:
         st.caption("No feature pairs meet this threshold.")
     else:

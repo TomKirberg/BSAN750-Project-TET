@@ -125,6 +125,18 @@ def test_problem_split_automatically_encodes_categorical_features():
     assert "housing_yes" in split["X_train"].columns
     assert set(split["y_train"].unique()) == {"no", "yes"}
 
+
+def test_changing_target_adds_the_former_target_to_features():
+    frame = pd.DataFrame({"first_target": [1.0, 2.0, 3.0, 4.0],
+                          "second_target": [4.0, 3.0, 2.0, 1.0],
+                          "feature": [1.0, 3.0, 2.0, 4.0]})
+    app = _app_with_dataset(frame, "regression", "first_target", ["feature"])
+    app = _open_page(app, "app_pages/problem_split.py")
+    app.selectbox[1].select("second_target").run()
+    assert not app.exception
+    assert "first_target" in app.multiselect[0].value
+    assert "second_target" not in app.multiselect[0].value
+
 def test_problem_split_iris_classification_creates_split():
     frame, _ = sample_dataset("Iris")
     frame["species"] = frame["species"].astype("category").cat.codes

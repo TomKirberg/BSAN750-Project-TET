@@ -38,7 +38,7 @@ def fit_logistic(split: dict[str, Any], target: str, features: list[str],
     if x_train.empty or not features or len(x_train) != len(y_train):
         raise ValueError("The training split is empty or inconsistent. Recreate it in step 4.")
     if x_train.isna().any().any() or y_train.isna().any():
-        raise ValueError("The training split has missing values. Clean the data in step 2 and recreate the split.")
+        raise ValueError("The training split has missing values. Clean the data in step 3 and recreate the split.")
     classes = list(pd.unique(y_train))
     if len(classes) < 2:
         raise ValueError("The training split needs at least two classes. Recreate the split in step 4.")

@@ -68,9 +68,27 @@ else:
     feature_options = [column for column in model_frame.select_dtypes(include="number").columns
                        if column != target]
     saved_features = [column for column in get_features() if column in feature_options]
-    default_features = saved_features or feature_options
+    previous_target_features = []
+    if saved_target and saved_target != target:
+        if saved_target in feature_options:
+            previous_target_features.append(saved_target)
+        else:
+            previous_target_features.extend(
+                column for column in feature_options
+                if column.startswith(f"{saved_target}_")
+            )
+    default_features = list(dict.fromkeys([*saved_features, *previous_target_features]))
+    if not default_features:
+        default_features = feature_options
+    feature_widget_key = "problem_split_features"
+    if saved_target and saved_target != target:
+        st.session_state[feature_widget_key] = default_features
+        st.caption(f"The previous target, {saved_target}, is now included among the features.")
+    elif feature_widget_key not in st.session_state:
+        st.session_state[feature_widget_key] = default_features
     st.caption("Categorical features are one-hot encoded automatically; the target labels are preserved.")
-    features = st.multiselect("Features", feature_options, default=default_features)
+    features = st.multiselect("Features", feature_options, default=default_features,
+                              key=feature_widget_key)
     validation = validate_problem_data(model_frame, features, target, problem)
     for warning in validation.warnings:
         st.warning(warning)

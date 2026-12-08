@@ -33,7 +33,7 @@ def fit_knn(split: dict[str, Any], problem_type: str, target: str,
     if not features or x_train.empty or len(x_train) != len(y_train):
         raise ValueError("The training split is empty or inconsistent. Recreate it in step 4.")
     if x_train.isna().any().any() or y_train.isna().any():
-        raise ValueError("The training split contains missing values. Clean the data in step 2 and recreate it.")
+        raise ValueError("The training split contains missing values. Clean the data in step 3 and recreate it.")
     if metric not in {"euclidean", "manhattan"} or weights not in {"uniform", "distance"}:
         raise ValueError("Choose Euclidean or Manhattan distance and uniform or distance weights.")
     if not 1 <= k <= len(x_train):

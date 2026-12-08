@@ -10,6 +10,14 @@ def correlation_matrix(frame: pd.DataFrame, method: str = "pearson") -> pd.DataF
     return frame.select_dtypes(include="number").corr(method=method)
 
 
+def filter_correlation_matrix(correlations: pd.DataFrame,
+                              threshold: float) -> pd.DataFrame:
+    """Hide matrix cells below an absolute correlation display threshold."""
+    if not 0 <= threshold <= 1:
+        raise ValueError("Correlation threshold must be between 0 and 1.")
+    return correlations.where(correlations.abs() >= threshold)
+
+
 def strong_correlation_pairs(frame: pd.DataFrame, threshold: float = 0.8,
                              method: str = "pearson") -> pd.DataFrame:
     """List unique numeric feature pairs whose absolute correlation meets threshold."""

@@ -39,7 +39,7 @@ def fit_ols(split: dict[str, Any], problem_type: str, target: str,
     if len(x_train) != len(y_train) or x_train.empty:
         raise ValueError("The training split is empty or inconsistent. Recreate the split in step 4.")
     if x_train.isna().any().any() or y_train.isna().any():
-        raise ValueError("The training split contains missing values. Clean the data in step 2 and recreate the split.")
+        raise ValueError("The training split contains missing values. Clean the data in step 3 and recreate the split.")
     design = sm.add_constant(x_train, has_constant="add") if include_intercept else x_train
     model = sm.OLS(y_train.astype(float), design.astype(float)).fit()
     alpha = 1 - confidence_level

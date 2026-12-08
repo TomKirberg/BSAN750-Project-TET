@@ -7,7 +7,7 @@ from src.state import set_dataset
 from src.ui import learn_box, page_header
 
 page_header("Data Upload", 1)
-learn_box("What does a good dataset look like?", "A useful dataset has clearly named columns, one row per observation, consistent units, and values that match their meaning. Missing or unusual values can be reviewed in step 2.")
+learn_box("What does a good dataset look like?", "A useful dataset has clearly named columns, one row per observation, consistent units, and values that match their meaning. Missing or unusual values can be reviewed in step 3.")
 upload_tab, sample_tab = st.tabs(["Upload a file", "Try a sample dataset"])
 with upload_tab:
     uploaded = st.file_uploader("Choose a CSV or Excel (.xlsx) file", type=["csv", "xlsx"])

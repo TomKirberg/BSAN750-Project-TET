@@ -28,7 +28,7 @@ def fit_kmeans(frame: pd.DataFrame, features: list[str], k: int = 3,
         raise ValueError("Choose existing numeric features for clustering.")
     values = frame[features].copy()
     if values.isna().any().any() or not all(pd.api.types.is_numeric_dtype(values[col]) for col in features):
-        raise ValueError("Clustering features must be numeric and complete. Clean them in step 2.")
+        raise ValueError("Clustering features must be numeric and complete. Clean them in step 3.")
     if len(values) < 2 or not 1 <= k < len(values):
         raise ValueError("Choose k from 1 to one less than the number of rows.")
     scaler = StandardScaler().fit(values) if standardize else None
