@@ -8,7 +8,8 @@ from src.cleaning import (
     inspect_frame, one_hot_encode,
 )
 from src.state import (
-    add_cleaning_log, get_cleaning_log, get_raw_df, require_data, set_working_df,
+    add_cleaning_log, get_cleaning_log, get_raw_df, get_target, require_data,
+    set_working_df,
 )
 from src.ui import learn_box, page_header
 
@@ -72,10 +73,23 @@ try:
         preview = handle_missing(frame, column, method, constant)
         log_message = f"Handled missing values in {column} using {method}."
     else:
-        columns = st.multiselect(
-            "Categorical columns to encode",
-            list(frame.select_dtypes(exclude="number").columns),
+        categorical_columns = list(
+            frame.select_dtypes(include=["object", "category", "string"]).columns
         )
+        target_column = get_target()
+        default_columns = (
+            [column for column in categorical_columns if column != target_column]
+            if target_column in frame.columns else []
+        )
+        columns = st.multiselect(
+            "Categorical feature columns to encode",
+            categorical_columns,
+            default=default_columns,
+        )
+        if target_column in categorical_columns:
+            st.caption(f"The selected target, {target_column}, is kept as class labels and is not encoded.")
+        elif categorical_columns:
+            st.info("Choose the target in step 4 first to automatically keep it out of the encoding selection.")
         drop_first = st.checkbox("Drop the first level", value=False)
         why = "Convert selected categories into numeric indicator columns for methods that require numeric features."
         preview = one_hot_encode(frame, columns, drop_first)

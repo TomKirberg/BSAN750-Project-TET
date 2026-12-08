@@ -6,18 +6,22 @@ import streamlit as st
 from src.formatting import format_dataframe
 from src.kmeans import fit_kmeans
 from src.results import ModelResult, get_results, register_result
+from src.splitting import encode_categorical_features
 from src.state import get_features, get_problem_type, require_data
 from src.ui import learn_box, page_header
 
 page_header("K-Means Clustering", 8)
 learn_box("How does K-Means work?", "K-Means assigns each observation to a nearby centroid and updates centroids iteratively. Standardization is useful when features use different units; because clustering has no held-out split, scaling is fitted on the full working data.")
-frame = require_data()
+raw_frame = require_data()
 if get_problem_type() != "clustering":
     st.info("K-Means supports clustering. Choose clustering in step 4.")
     st.stop()
-if frame is None:
+if raw_frame is None:
     st.stop()
-features = st.multiselect("Features", list(frame.columns), default=get_features())
+frame = encode_categorical_features(raw_frame)
+feature_options = list(frame.select_dtypes(include="number").columns)
+saved_features = [column for column in get_features() if column in feature_options]
+features = st.multiselect("Features", feature_options, default=saved_features or feature_options)
 st.subheader("Settings")
 left, middle, right = st.columns(3)
 k = left.number_input("Number of clusters (k)", min_value=1, max_value=max(1, len(frame) - 1), value=min(3, max(1, len(frame) - 1)))

@@ -32,6 +32,7 @@ def read_dataset(name: str, content: bytes) -> tuple[pd.DataFrame, dict[str, str
                     frame = pd.read_csv(StringIO(text), sep=";", decimal=",")
                     delimiter = ";"
                 _validate_frame(frame)
+                frame = infer_categorical_columns(frame)
                 return frame, {"file_type": "CSV", "encoding": encoding, "delimiter": delimiter}
             except UnicodeDecodeError as exc:
                 errors.append(str(exc))
@@ -44,8 +45,27 @@ def read_dataset(name: str, content: bytes) -> tuple[pd.DataFrame, dict[str, str
         except Exception as exc:
             raise DataLoadError("We could not read this Excel file. Please check that it is a valid .xlsx workbook.") from exc
         _validate_frame(frame)
+        frame = infer_categorical_columns(frame)
         return frame, {"file_type": "Excel (.xlsx)", "encoding": "not applicable", "delimiter": "not applicable"}
     raise DataLoadError("Unsupported file type. Please upload a CSV or .xlsx file.")
+
+
+def infer_categorical_columns(frame: pd.DataFrame) -> pd.DataFrame:
+    """Convert low-cardinality text columns to pandas category dtype."""
+    result = frame.copy()
+    row_count = max(len(result), 1)
+    max_categories = min(50, max(2, int(row_count ** 0.5)))
+    text_columns = result.select_dtypes(include=["object", "string"]).columns
+    for column in text_columns:
+        values = result[column].dropna()
+        if values.empty:
+            continue
+        numeric_values = pd.to_numeric(values, errors="coerce")
+        if numeric_values.notna().mean() >= 0.95:
+            continue
+        if values.nunique() <= max_categories:
+            result[column] = result[column].astype("category")
+    return result
 
 
 def _validate_frame(frame: pd.DataFrame) -> None:
@@ -70,4 +90,4 @@ def sample_dataset(name: str) -> tuple[pd.DataFrame, str]:
         frame[target_name] = frame[target_name].map(dict(enumerate(bunch.target_names)))
     elif name == "Breast Cancer Wisconsin":
         frame[target_name] = frame[target_name].map({0: "malignant", 1: "benign"})
-    return frame, f"Sample: {name}"
+    return infer_categorical_columns(frame), f"Sample: {name}"

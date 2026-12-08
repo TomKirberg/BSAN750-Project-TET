@@ -8,6 +8,7 @@ from matplotlib.colors import LinearSegmentedColormap
 
 from src.formatting import format_dataframe
 from src.eda import correlation_matrix, outlier_summary, strong_correlation_pairs, target_correlations
+from src.splitting import encode_categorical_features
 from src.state import get_features, get_problem_type, get_target, require_data
 from src.theme import CRIMSON, KU_BLUE, WHITE
 from src.ui import learn_box, page_header
@@ -147,8 +148,12 @@ if target and target in frame.columns:
     elif problem_type == "regression":
         st.markdown("**Target distribution**")
         st.line_chart(frame[target].dropna().value_counts().sort_index())
-        feature_list = get_features() or [column for column in numeric_columns if column != target]
-        feature_corr = target_correlations(frame, target, feature_list)
+        analysis_frame = encode_categorical_features(frame, target=target)
+        feature_list = [column for column in get_features() if column in analysis_frame.columns]
+        if not feature_list:
+            feature_list = [column for column in analysis_frame.select_dtypes(include="number").columns
+                            if column != target]
+        feature_corr = target_correlations(analysis_frame, target, feature_list)
         st.markdown("**Feature correlation with target**")
         if feature_corr.empty:
             st.caption("No numeric features are available for target correlations.")

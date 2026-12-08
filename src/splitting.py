@@ -20,6 +20,30 @@ class ProblemValidation:
         return not self.errors
 
 
+def encode_categorical_features(frame: pd.DataFrame,
+                                target: str | None = None) -> pd.DataFrame:
+    """Add numeric indicator columns for categorical predictors, preserving labels."""
+    result = frame.copy(deep=True)
+    max_categories = min(50, max(2, int(max(len(result), 1) ** 0.5)))
+    categorical_columns = result.select_dtypes(include=["category", "object", "string"]).columns
+    for column in categorical_columns:
+        if column == target:
+            continue
+        values = result[column]
+        observed = values.dropna()
+        if not isinstance(values.dtype, pd.CategoricalDtype):
+            if observed.empty or observed.nunique() > max_categories:
+                continue
+            numeric_values = pd.to_numeric(observed, errors="coerce")
+            if numeric_values.notna().mean() >= 0.95:
+                continue
+        indicators = pd.get_dummies(values, prefix=column, dtype=int)
+        if values.isna().any():
+            indicators.loc[values.isna(), :] = float("nan")
+        result = pd.concat([result, indicators], axis=1)
+    return result
+
+
 def validate_problem_data(frame: pd.DataFrame, features: list[str],
                           target: str | None, problem_type: str) -> ProblemValidation:
     """Check feature and target requirements without changing the input data."""

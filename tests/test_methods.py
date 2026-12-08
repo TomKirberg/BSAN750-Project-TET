@@ -199,6 +199,32 @@ def test_models_of_the_same_problem_type_store_identical_metric_keys_per_sample(
         }
 
 
+
+def test_iris_knn_scores_follow_neighbor_count_and_match_predictions():
+    frame, _ = sample_dataset("Iris")
+    features, split = _split_for(frame, "species", "classification")
+    outcomes = {k: fit_knn(split, "classification", "species", features, k=k)
+                for k in (1, 5, 10, 50)}
+    for k, outcome in outcomes.items():
+        for sample in ("train", "validation", "test"):
+            predicted = outcome.predictions[sample]["predicted"]
+            actual = outcome.predictions[sample]["actual"]
+            assert outcome.metrics[sample]["accuracy"] == (predicted == actual).mean()
+    assert outcomes[1].metrics["train"]["accuracy"] < 1.0
+    assert len({outcome.metrics["test"]["accuracy"] for outcome in outcomes.values()}) > 1
+    assert outcomes[10].metrics["test"]["accuracy"] == 1.0
+    assert outcomes[50].metrics["test"]["accuracy"] < 1.0
+
+    distance_weighted = fit_knn(split, "classification", "species", features,
+                                k=2, weights="distance")
+    training_rows = distance_weighted.predictions["train"]
+    assert distance_weighted.metrics["train"]["accuracy"] == (
+        training_rows["actual"] == training_rows["predicted"]
+    ).mean()
+    assert distance_weighted.metrics["train"]["accuracy"] < 1.0
+    assert distance_weighted.metrics["validation"]["accuracy"] == 0.9
+    assert distance_weighted.metrics["test"]["accuracy"] == 0.9333333333333333
+
 def test_logistic_binary_and_multiclass_pages_fit_through_widgets():
     for sample, target in (("Breast Cancer Wisconsin", "diagnosis"), ("Iris", "species")):
         frame, _ = sample_dataset(sample)
@@ -237,6 +263,25 @@ def test_knn_iris_classification_and_diabetes_regression_pages_fit():
         assert any(result.method_name == "k-Nearest Neighbors"
                    for result in app.session_state["results"])
 
+
+
+def test_knn_page_hides_stale_result_until_new_neighbor_count_is_fit():
+    frame, _ = sample_dataset("Iris")
+    features, split = _split_for(frame, "species", "classification")
+    app = _prepared_app(frame, "classification", "species", features, split)
+    app = app.switch_page("app_pages/knn.py").run()
+    app.button[0].click().run()
+    assert not app.exception
+    assert app.session_state["results"][-1].parameters["k"] == 5
+
+    app.number_input[0].set_value(50).run()
+    assert not app.exception
+    assert any("select Fit model" in element.value for element in app.info)
+    app.button[0].click().run()
+    assert not app.exception
+    result = app.session_state["results"][-1]
+    assert result.parameters["k"] == 50
+    assert result.metrics["test"]["accuracy"] == 0.8
 
 def test_kmeans_iris_and_comparison_pages_render_results():
     frame, _ = sample_dataset("Iris")

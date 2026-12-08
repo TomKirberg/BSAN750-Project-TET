@@ -107,6 +107,24 @@ def test_problem_split_widgets_accept_sample_target(sample_name, problem_type,
         assert set(split["y_train"].unique()) == set(frame[target].unique())
 
 
+
+def test_problem_split_automatically_encodes_categorical_features():
+    frame = pd.DataFrame({
+        "job": pd.Series(["admin", "services"] * 50, dtype="category"),
+        "housing": pd.Series(["yes", "no"] * 50, dtype="category"),
+        "age": list(range(100)),
+        "y": pd.Series(["no", "yes"] * 50, dtype="category"),
+    })
+    app = _app_with_dataset(frame, "classification", "y")
+    app = _open_page(app, "app_pages/problem_split.py")
+    app.button[0].click().run()
+    assert not app.exception
+    split = app.session_state["split"]
+    assert split is not None
+    assert "job_admin" in split["X_train"].columns
+    assert "housing_yes" in split["X_train"].columns
+    assert set(split["y_train"].unique()) == {"no", "yes"}
+
 def test_problem_split_iris_classification_creates_split():
     frame, _ = sample_dataset("Iris")
     frame["species"] = frame["species"].astype("category").cat.codes

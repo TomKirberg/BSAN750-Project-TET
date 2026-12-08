@@ -53,11 +53,16 @@ def fit_knn(split: dict[str, Any], problem_type: str, target: str,
             continue
         truth = _series(yy, target)
         x_part = _frame(xx, features)
-        predicted = estimator.predict(x_part)
-        if problem_type == "classification":
-            raw_probabilities = estimator.predict_proba(x_part)
+        if sample == "train":
+            predicted, raw_probabilities, model_classes = _training_predictions_without_self(
+                estimator, x_train, y_train, k, problem_type, positive_class
+            )
+        else:
+            predicted = estimator.predict(x_part)
             model_classes = (list(estimator[-1].classes_) if hasattr(estimator, "steps")
-                             else list(estimator.classes_))
+                             else list(estimator.classes_)) if problem_type == "classification" else []
+            raw_probabilities = estimator.predict_proba(x_part) if problem_type == "classification" else None
+        if problem_type == "classification":
             classes = model_classes
             if len(classes) == 2:
                 positive = classes[-1] if positive_class is None else positive_class
@@ -95,10 +100,59 @@ def fit_knn(split: dict[str, Any], problem_type: str, target: str,
             score = float(np.mean(scores))
             rows.append({"k": neighbors, "score": score if problem_type == "classification" else -score,
                          "sample": "cross-validation"})
-    notes = ["Feature scaling is fitted on training data only. Small k can overfit noise; large k can underfit local structure."]
+    notes = ["Feature scaling is fitted on training data only. Small k can overfit noise; large k can underfit local structure.",
+             "Training metrics use neighbors other than the observation itself to avoid an optimistic self-match score."]
     if problem_type == "classification" and max(y_train.value_counts(normalize=True)) > 0.8:
         notes.append("Warning: the training classes are imbalanced; consider macro F1 alongside accuracy.")
     return KNNOutcome(estimator, metrics, predictions, pd.DataFrame(rows), notes)
+
+
+def _training_predictions_without_self(estimator: Any, x_train: pd.DataFrame,
+                                      y_train: pd.Series,
+                                      k: int, problem_type: str,
+                                      positive_class: Any | None
+                                      ) -> tuple[np.ndarray, np.ndarray | None, list[Any]]:
+    """Predict training rows using k nearest other rows, excluding each row itself."""
+    neighbor_model = estimator[-1] if hasattr(estimator, "steps") else estimator
+    neighbor_count = min(k, len(y_train) - 1)
+    if neighbor_count < 1:
+        predicted = estimator.predict(x_train)
+        if problem_type == "classification":
+            classes = list(neighbor_model.classes_)
+            probabilities = estimator.predict_proba(x_train)
+            return predicted, probabilities, classes
+        return predicted, None, []
+    distances, indices = neighbor_model.kneighbors(n_neighbors=neighbor_count)
+    if problem_type == "classification":
+        classes = list(neighbor_model.classes_)
+        neighbor_labels = np.asarray(y_train)[indices]
+        weights = _neighbor_weights(distances, neighbor_model.weights)
+        probabilities = np.column_stack([
+            (weights * (neighbor_labels == class_name)).sum(axis=1)
+            for class_name in classes
+        ])
+        totals = probabilities.sum(axis=1, keepdims=True)
+        probabilities = np.divide(probabilities, totals, out=np.zeros_like(probabilities),
+                                  where=totals != 0)
+        predicted = np.asarray(classes, dtype=object)[np.argmax(probabilities, axis=1)]
+        if len(classes) == 2 and positive_class is not None and positive_class not in classes:
+            raise ValueError("The selected positive class is not present in the training split.")
+        return predicted, probabilities, classes
+    neighbor_targets = np.asarray(y_train, dtype=float)[indices]
+    weights = _neighbor_weights(distances, neighbor_model.weights)
+    totals = weights.sum(axis=1, keepdims=True)
+    predicted = (neighbor_targets * weights).sum(axis=1) / totals[:, 0]
+    return predicted, None, []
+
+def _neighbor_weights(distances: np.ndarray, weighting: Any) -> np.ndarray:
+    """Apply k-NN uniform or distance weights, including exact duplicate points."""
+    if weighting != "distance":
+        return np.ones_like(distances, dtype=float)
+    zero_distances = distances == 0
+    has_zero = zero_distances.any(axis=1, keepdims=True)
+    inverse = np.divide(1.0, distances, out=np.zeros_like(distances, dtype=float),
+                        where=~zero_distances)
+    return np.where(has_zero, zero_distances.astype(float), inverse)
 
 
 def _frame(value: Any, columns: list[str]) -> pd.DataFrame:

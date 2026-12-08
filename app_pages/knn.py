@@ -40,7 +40,7 @@ if problem == "classification":
         settings["positive_class"] = positive_class
 previous = next((item for item in get_results(problem)
                  if item.method_name == "k-Nearest Neighbors" and item.target == target
-                 and item.features == features), None)
+                 and item.features == features and item.parameters == settings), None)
 if st.button("Fit model", type="primary"):
     try:
         outcome = fit_knn(split, problem, target, features, int(k), metric, weights,

@@ -4,7 +4,8 @@ import streamlit as st
 import pandas as pd
 
 from src.formatting import format_dataframe
-from src.splitting import split_data, validate_problem_data
+from src.splitting import (encode_categorical_features, split_data,
+                           validate_problem_data)
 from src.state import (
     DEFAULT_SEED, consume_problem_type_change_notice, get_features,
     get_problem_type, get_target, get_working_df, set_problem_setup, set_split,
@@ -36,8 +37,13 @@ if columns:
 st.caption(suggestion)
 if problem == "clustering":
     target = None
-    features = st.multiselect("Features", columns, default=columns)
-    validation = validate_problem_data(frame, features, target, problem)
+    model_frame = encode_categorical_features(frame)
+    feature_options = list(model_frame.select_dtypes(include="number").columns)
+    saved_features = [column for column in get_features() if column in feature_options]
+    default_features = saved_features or feature_options
+    st.caption("Categorical features are one-hot encoded automatically.")
+    features = st.multiselect("Features", feature_options, default=default_features)
+    validation = validate_problem_data(model_frame, features, target, problem)
     old_problem = get_problem_type()
     if (old_problem != problem or get_target() != target
             or get_features() != validation.features):
@@ -55,9 +61,17 @@ if problem == "clustering":
             for error in validation.errors:
                 st.error(error)
 else:
-    target = st.selectbox("Target", columns)
-    features = st.multiselect("Features", [col for col in columns if col != target], default=[col for col in columns if col != target])
-    validation = validate_problem_data(frame, features, target, problem)
+    saved_target = get_target()
+    target_index = columns.index(saved_target) if saved_target in columns else 0
+    target = st.selectbox("Target", columns, index=target_index)
+    model_frame = encode_categorical_features(frame, target=target)
+    feature_options = [column for column in model_frame.select_dtypes(include="number").columns
+                       if column != target]
+    saved_features = [column for column in get_features() if column in feature_options]
+    default_features = saved_features or feature_options
+    st.caption("Categorical features are one-hot encoded automatically; the target labels are preserved.")
+    features = st.multiselect("Features", feature_options, default=default_features)
+    validation = validate_problem_data(model_frame, features, target, problem)
     for warning in validation.warnings:
         st.warning(warning)
     old_problem = get_problem_type()
@@ -76,7 +90,7 @@ else:
                 st.error(error)
         else:
             try:
-                bundle, parameters = split_data(frame, validation.features, target, problem, val_pct / 100, test_pct / 100, int(seed), stratified)
+                bundle, parameters = split_data(model_frame, validation.features, target, problem, val_pct / 100, test_pct / 100, int(seed), stratified)
                 set_split(bundle, parameters)
                 st.success("Data split created.")
                 st.write({key: len(value) if value is not None else 0 for key, value in bundle.items() if key.startswith("X_")})

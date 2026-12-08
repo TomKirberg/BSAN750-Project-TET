@@ -28,6 +28,21 @@ def test_csv_comma():
     assert frame.shape == (2, 2)
 
 
+
+def test_csv_infers_low_cardinality_text_columns_as_categorical():
+    frame, _ = read_dataset(
+        "bank.csv",
+        b"job;note;balance\nadmin;called back;12\nservices;called back;9\nadmin;left message;8\nservices;left message;7\n",
+    )
+    assert isinstance(frame["job"].dtype, pd.CategoricalDtype)
+    assert isinstance(frame["note"].dtype, pd.CategoricalDtype)
+    assert pd.api.types.is_numeric_dtype(frame["balance"])
+
+
+def test_sample_iris_target_is_categorical():
+    frame, _ = sample_dataset("Iris")
+    assert isinstance(frame["species"].dtype, pd.CategoricalDtype)
+
 def test_excel():
     output = BytesIO()
     pd.DataFrame({"x": [1, 2]}).to_excel(output, index=False)

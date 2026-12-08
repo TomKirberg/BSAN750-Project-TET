@@ -41,6 +41,20 @@ def test_one_hot_encoding_and_duplicate_removal():
     assert len(unique) == 2
 
 
+
+def test_one_hot_encoding_multiple_features_preserves_categorical_target():
+    frame = pd.DataFrame({
+        "job": pd.Series(["admin", "services", "admin"], dtype="category"),
+        "housing": pd.Series(["yes", "no", "yes"], dtype="category"),
+        "y": pd.Series(["yes", "no", "yes"], dtype="category"),
+    })
+    encoded = one_hot_encode(frame, ["job", "housing"])
+    assert "job_admin" in encoded.columns
+    assert "housing_yes" in encoded.columns
+    assert "y" in encoded.columns
+    assert isinstance(encoded["y"].dtype, pd.CategoricalDtype)
+    assert encoded["y"].tolist() == frame["y"].tolist()
+
 def test_inspection_reports_missing_duplicates_and_constants():
     frame = pd.DataFrame({"number": [1, 1, None], "constant": ["x", "x", "x"]})
     report = inspect_frame(frame)

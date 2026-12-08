@@ -3,8 +3,29 @@
 import pandas as pd
 
 from src.data_loading import sample_dataset
-from src.splitting import validate_problem_data
+from src.splitting import encode_categorical_features, validate_problem_data
 
+
+
+def test_categorical_features_encode_automatically_and_preserve_target_labels():
+    frame = pd.DataFrame({
+        "job": pd.Series(["admin", "services", "admin", "retired"], dtype="category"),
+        "housing": pd.Series(["yes", "no", "yes", "no"], dtype="category"),
+        "y": pd.Series(["yes", "no", "no", "yes"], dtype="category"),
+    })
+    encoded = encode_categorical_features(frame, target="y")
+    features = ["job_admin", "job_retired", "job_services", "housing_no", "housing_yes"]
+    validation = validate_problem_data(encoded, features, "y", "classification")
+    assert validation.is_valid
+    assert encoded[features].select_dtypes(include="number").shape[1] == len(features)
+    assert isinstance(encoded["y"].dtype, pd.CategoricalDtype)
+    assert encoded["y"].tolist() == frame["y"].tolist()
+
+    legacy_object_frame = pd.DataFrame({"city": ["Lawrence", "KC", "Lawrence", "KC"],
+                                        "label": ["yes", "no", "no", "yes"]})
+    legacy_encoded = encode_categorical_features(legacy_object_frame, target="label")
+    assert "city_KC" in legacy_encoded.columns
+    assert "city_Lawrence" in legacy_encoded.columns
 
 def test_iris_classification_allows_text_target():
     frame, _ = sample_dataset("Iris")
